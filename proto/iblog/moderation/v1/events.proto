@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package iblog.moderation.v1;
+
+import "iblog/common/v1/meta.proto";
+import "google/protobuf/timestamp.proto";
+
+enum TargetType {
+  TARGET_TYPE_UNSPECIFIED = 0;
+  TARGET_TYPE_POST = 1;
+  TARGET_TYPE_COMMENT = 2;
+  TARGET_TYPE_USER = 3;
+}
+
+// Topic: moderation.v1, key: target user_id.
+message ModerationEvent {
+  iblog.common.v1.EventMeta meta = 1;
+  oneof event {
+    ReportFiled report_filed = 2;
+    ReportResolved report_resolved = 3;
+    UserSanctioned user_sanctioned = 4;
+    SanctionLifted sanction_lifted = 5;
+  }
+}
+
+message ReportFiled {
+  int64 report_id = 1;
+  int64 reporter_id = 2;
+  TargetType target_type = 3;
+  int64 target_id = 4;
+  string reason = 5;
+}
+
+message ReportResolved {
+  int64 report_id = 1;
+  int64 resolved_by = 2;
+  string resolution = 3;
+  TargetType target_type = 4;
+  int64 target_id = 5;
+  int64 target_owner_id = 6;
+  // The moderator chose to take the post or comment down; its owning
+  // service deletes it.
+  bool remove = 7;
+}
+
+message UserSanctioned {
+  int64 user_id = 1;
+  string reason = 2;
+  // Unset = permanent ban.
+  google.protobuf.Timestamp until = 3;
+  int64 actor_id = 4;
+}
+
+message SanctionLifted {
+  int64 user_id = 1;
+}

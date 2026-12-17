@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package iblog.analytics.v1;
+
+import "iblog/common/v1/meta.proto";
+
+// Topic: analytics.track.v1, key: post_id (or session id for client events).
+message TrackEvent {
+  iblog.common.v1.EventMeta meta = 1;
+  oneof event {
+    PostViewed post_viewed = 2;
+    PostRead post_read = 3;
+    ClientEvent client_event = 4;
+  }
+}
+
+message PostViewed {
+  int64 post_id = 1;
+  int64 user_id = 2;
+  string session_id = 3;
+  string referrer = 4;
+}
+
+message PostRead {
+  int64 post_id = 1;
+  int64 user_id = 2;
+  int32 seconds = 3;
+  string session_id = 4;
+}
+
+message ClientEvent {
+  string name = 1;
+  string session_id = 2;
+  int64 user_id = 3;
+  map<string, string> props = 4;
+}
+
+// Deprecated: stats are computed in ClickHouse at query time; nothing
+// produces or consumes this topic any more.
+// Topic: analytics.rollup.cmd.v1, key: day.
+message RollupCommand {
+  iblog.common.v1.CommandMeta meta = 1;
+  oneof command {
+    RollupDay rollup_day = 2;
+  }
+}
+
+message RollupDay {
+  // YYYY-MM-DD, UTC.
+  string day = 1;
+}

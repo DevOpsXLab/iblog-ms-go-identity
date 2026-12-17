@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package iblog.identity.v1;
+
+import "iblog/common/v1/meta.proto";
+import "google/protobuf/timestamp.proto";
+
+// Topic: identity.user.v1, key: user_id.
+message UserEvent {
+  iblog.common.v1.EventMeta meta = 1;
+  oneof event {
+    UserRegistered registered = 2;
+    ProfileUpdated profile_updated = 3;
+    EmailVerified email_verified = 4;
+    UserDeletionRequested deletion_requested = 5;
+    UserDeletionCancelled deletion_cancelled = 6;
+    UserPurged purged = 7;
+    RolesChanged roles_changed = 8;
+    PasswordChanged password_changed = 9;
+  }
+}
+
+message UserRegistered {
+  int64 user_id = 1;
+  string username = 2;
+  string display_name = 3;
+  string avatar_url = 4;
+  string email = 5;
+}
+
+message ProfileUpdated {
+  int64 user_id = 1;
+  string username = 2;
+  string display_name = 3;
+  string bio = 4;
+  string avatar_url = 5;
+  int64 pinned_post_id = 6;
+}
+
+message EmailVerified {
+  int64 user_id = 1;
+}
+
+message UserDeletionRequested {
+  int64 user_id = 1;
+  google.protobuf.Timestamp purge_at = 2;
+}
+
+message UserDeletionCancelled {
+  int64 user_id = 1;
+}
+
+message UserPurged {
+  int64 user_id = 1;
+}
+
+// Sent after a password change or reset (all sessions were revoked).
+message PasswordChanged {
+  int64 user_id = 1;
+}
+
+message RolesChanged {
+  int64 user_id = 1;
+  repeated string roles = 2;
+}
+
+// Topic: account.purge.v1, key: user_id. The purge saga.
+message AccountPurgeEvent {
+  iblog.common.v1.EventMeta meta = 1;
+  oneof event {
+    PurgeRequested requested = 2;
+    PurgeStepCompleted step_completed = 3;
+  }
+}
+
+message PurgeRequested {
+  int64 user_id = 1;
+  // Services that must ack before identity emits UserPurged.
+  repeated string participants = 2;
+}
+
+message PurgeStepCompleted {
+  int64 user_id = 1;
+  string service = 2;
+}

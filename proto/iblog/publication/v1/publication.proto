@@ -1,0 +1,179 @@
+syntax = "proto3";
+
+package iblog.publication.v1;
+
+import "iblog/common/v1/meta.proto";
+import "google/api/annotations.proto";
+
+enum MemberRole {
+  MEMBER_ROLE_UNSPECIFIED = 0;
+  MEMBER_ROLE_OWNER = 1;
+  MEMBER_ROLE_EDITOR = 2;
+  MEMBER_ROLE_WRITER = 3;
+}
+
+// Topic: publication.v1, key: publication_id.
+message PublicationEvent {
+  iblog.common.v1.EventMeta meta = 1;
+  oneof event {
+    PublicationCreated created = 2;
+    PublicationUpdated updated = 3;
+    PublicationDeleted deleted = 4;
+    MemberAdded member_added = 5;
+    MemberRemoved member_removed = 6;
+  }
+}
+
+message PublicationCreated {
+  int64 publication_id = 1;
+  int64 owner_id = 2;
+  string slug = 3;
+  string name = 4;
+}
+
+message PublicationUpdated {
+  int64 publication_id = 1;
+  string slug = 2;
+  string name = 3;
+  string description = 4;
+  string avatar_url = 5;
+}
+
+message PublicationDeleted {
+  int64 publication_id = 1;
+}
+
+message MemberAdded {
+  int64 publication_id = 1;
+  int64 user_id = 2;
+  MemberRole role = 3;
+}
+
+message MemberRemoved {
+  int64 publication_id = 1;
+  int64 user_id = 2;
+}
+
+service PublicationService {
+  // CanPublish is called by content before a post joins a publication.
+  // Internal: not on the REST edge; needs the service token.
+  rpc CanPublish(CanPublishRequest) returns (CanPublishResponse);
+  rpc CreatePublication(CreatePublicationRequest) returns (CreatePublicationResponse) {
+    option (google.api.http) = {
+      post: "/v1/publications"
+      body: "*"
+    };
+  }
+  rpc GetPublication(GetPublicationRequest) returns (GetPublicationResponse) {
+    option (google.api.http) = {
+      get: "/v1/publications/{id}"
+      additional_bindings: {get: "/v1/publications/by-slug/{slug}"}
+    };
+  }
+  rpc UpdatePublication(UpdatePublicationRequest) returns (UpdatePublicationResponse) {
+    option (google.api.http) = {
+      patch: "/v1/publications/{id}"
+      body: "*"
+    };
+  }
+  rpc DeletePublication(DeletePublicationRequest) returns (DeletePublicationResponse) {
+    option (google.api.http) = {delete: "/v1/publications/{id}"};
+  }
+  rpc SetMember(SetMemberRequest) returns (SetMemberResponse) {
+    option (google.api.http) = {
+      put: "/v1/publications/{publication_id}/members/{user_id}"
+      body: "*"
+    };
+  }
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {
+    option (google.api.http) = {delete: "/v1/publications/{publication_id}/members/{user_id}"};
+  }
+  rpc ListMyPublications(ListMyPublicationsRequest) returns (ListMyPublicationsResponse) {
+    option (google.api.http) = {get: "/v1/me/publications"};
+  }
+}
+
+message Member {
+  int64 user_id = 1;
+  MemberRole role = 2;
+}
+
+message Publication {
+  int64 id = 1;
+  string slug = 2;
+  string name = 3;
+  string description = 4;
+  string avatar_url = 5;
+  repeated Member members = 6;
+}
+
+message CanPublishRequest {
+  int64 publication_id = 1;
+  int64 user_id = 2;
+}
+
+message CanPublishResponse {
+  bool allowed = 1;
+  MemberRole role = 2;
+}
+
+message CreatePublicationRequest {
+  string slug = 1;
+  string name = 2;
+  string description = 3;
+}
+
+message CreatePublicationResponse {
+  Publication publication = 1;
+}
+
+message GetPublicationRequest {
+  oneof by {
+    int64 id = 1;
+    string slug = 2;
+  }
+}
+
+message GetPublicationResponse {
+  Publication publication = 1;
+}
+
+message UpdatePublicationRequest {
+  int64 id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  optional string avatar_url = 4;
+}
+
+message UpdatePublicationResponse {
+  Publication publication = 1;
+}
+
+message DeletePublicationRequest {
+  int64 id = 1;
+}
+
+message DeletePublicationResponse {}
+
+message SetMemberRequest {
+  int64 publication_id = 1;
+  int64 user_id = 2;
+  MemberRole role = 3;
+}
+
+message SetMemberResponse {
+  Publication publication = 1;
+}
+
+message RemoveMemberRequest {
+  int64 publication_id = 1;
+  int64 user_id = 2;
+}
+
+message RemoveMemberResponse {}
+
+message ListMyPublicationsRequest {}
+
+message ListMyPublicationsResponse {
+  repeated Publication publications = 1;
+}

@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package iblog.content.v1;
+
+import "iblog/common/v1/meta.proto";
+import "google/protobuf/timestamp.proto";
+
+enum PostStatus {
+  POST_STATUS_UNSPECIFIED = 0;
+  POST_STATUS_DRAFT = 1;
+  POST_STATUS_SCHEDULED = 2;
+  POST_STATUS_PUBLISHED = 3;
+  POST_STATUS_UNLISTED = 4;
+}
+
+// Topic: content.post.v1, key: post_id.
+message PostEvent {
+  iblog.common.v1.EventMeta meta = 1;
+  oneof event {
+    PostCreated created = 2;
+    PostUpdated updated = 3;
+    PostScheduled scheduled = 4;
+    PostPublished published = 5;
+    PostUnpublished unpublished = 6;
+    PostDeleted deleted = 7;
+  }
+}
+
+message PostCreated {
+  int64 post_id = 1;
+  int64 author_id = 2;
+  int64 publication_id = 3;
+  string title = 4;
+  string slug = 5;
+  PostStatus status = 6;
+}
+
+message PostUpdated {
+  int64 post_id = 1;
+  string title = 2;
+  string slug = 3;
+  string excerpt = 4;
+  repeated string tags = 5;
+  int64 category_id = 6;
+  // Usernames newly @mentioned by this edit of a published post.
+  repeated string mentions = 7;
+  int64 author_id = 8;
+}
+
+message PostScheduled {
+  int64 post_id = 1;
+  google.protobuf.Timestamp publish_at = 2;
+}
+
+message PostPublished {
+  int64 post_id = 1;
+  int64 author_id = 2;
+  int64 publication_id = 3;
+  string title = 4;
+  string slug = 5;
+  string excerpt = 6;
+  repeated string tags = 7;
+  int64 category_id = 8;
+  google.protobuf.Timestamp published_at = 9;
+  int32 reading_minutes = 10;
+  // Lower-cased usernames @mentioned in the body.
+  repeated string mentions = 11;
+}
+
+message PostUnpublished {
+  int64 post_id = 1;
+  // True when the post left feeds but stays readable by link (unlisted).
+  bool unlisted = 2;
+}
+
+message PostDeleted {
+  int64 post_id = 1;
+  int64 author_id = 2;
+}
+
+// Topic: content.publish.cmd.v1, key: post_id. Sent by the scheduler when due.
+message PublishCommand {
+  iblog.common.v1.CommandMeta meta = 1;
+  oneof command {
+    PublishScheduled publish = 2;
+  }
+}
+
+message PublishScheduled {
+  int64 post_id = 1;
+}

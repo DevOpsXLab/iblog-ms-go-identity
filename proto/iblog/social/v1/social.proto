@@ -1,0 +1,397 @@
+syntax = "proto3";
+
+package iblog.social.v1;
+
+import "iblog/common/v1/meta.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+enum RelationKind {
+  RELATION_KIND_UNSPECIFIED = 0;
+  RELATION_KIND_BLOCK = 1;
+  RELATION_KIND_MUTE = 2;
+}
+
+// Topic: social.v1, key: actor user_id.
+message SocialEvent {
+  iblog.common.v1.EventMeta meta = 1;
+  oneof event {
+    Followed followed = 2;
+    Unfollowed unfollowed = 3;
+    RelationSet relation_set = 4;
+    RelationCleared relation_cleared = 5;
+    TagFollowed tag_followed = 6;
+    TagUnfollowed tag_unfollowed = 7;
+    Subscribed subscribed = 8;
+    Unsubscribed unsubscribed = 9;
+  }
+}
+
+message Followed {
+  int64 follower_id = 1;
+  int64 followee_id = 2;
+}
+
+message Unfollowed {
+  int64 follower_id = 1;
+  int64 followee_id = 2;
+}
+
+message RelationSet {
+  int64 user_id = 1;
+  int64 target_id = 2;
+  RelationKind kind = 3;
+}
+
+message RelationCleared {
+  int64 user_id = 1;
+  int64 target_id = 2;
+  RelationKind kind = 3;
+}
+
+message TagFollowed {
+  int64 user_id = 1;
+  string tag = 2;
+}
+
+message TagUnfollowed {
+  int64 user_id = 1;
+  string tag = 2;
+}
+
+message Subscribed {
+  int64 subscriber_id = 1;
+  int64 author_id = 2;
+}
+
+message Unsubscribed {
+  int64 subscriber_id = 1;
+  int64 author_id = 2;
+}
+
+// Topic: social.fanout.cmd.v1, key: author_id. One batch of followers per command.
+message FanoutCommand {
+  iblog.common.v1.CommandMeta meta = 1;
+  oneof command {
+    FanoutPost fanout_post = 2;
+  }
+}
+
+message FanoutPost {
+  int64 post_id = 1;
+  int64 author_id = 2;
+  // Resume after this follower id (0 = start).
+  int64 after_follower_id = 3;
+}
+
+service SocialService {
+  rpc Follow(FollowRequest) returns (FollowResponse) {
+    option (google.api.http) = {
+      put: "/v1/users/{target_id}/follow"
+      body: "*"
+    };
+  }
+  rpc Unfollow(UnfollowRequest) returns (UnfollowResponse) {
+    option (google.api.http) = {delete: "/v1/users/{target_id}/follow"};
+  }
+  rpc SetRelation(SetRelationRequest) returns (SetRelationResponse) {
+    option (google.api.http) = {
+      put: "/v1/users/{target_id}/relation"
+      body: "*"
+    };
+  }
+  rpc ClearRelation(ClearRelationRequest) returns (ClearRelationResponse) {
+    option (google.api.http) = {delete: "/v1/users/{target_id}/relation"};
+  }
+  rpc FollowTag(FollowTagRequest) returns (FollowTagResponse) {
+    option (google.api.http) = {
+      put: "/v1/tags/{tag}/follow"
+      body: "*"
+    };
+  }
+  rpc UnfollowTag(UnfollowTagRequest) returns (UnfollowTagResponse) {
+    option (google.api.http) = {delete: "/v1/tags/{tag}/follow"};
+  }
+  rpc Subscribe(SubscribeRequest) returns (SubscribeResponse) {
+    option (google.api.http) = {
+      put: "/v1/users/{author_id}/subscription"
+      body: "*"
+    };
+  }
+  rpc Unsubscribe(UnsubscribeRequest) returns (UnsubscribeResponse) {
+    option (google.api.http) = {delete: "/v1/users/{author_id}/subscription"};
+  }
+  rpc HidePost(HidePostRequest) returns (HidePostResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{post_id}:hide"
+      body: "*"
+    };
+  }
+  rpc GetRelationship(GetRelationshipRequest) returns (GetRelationshipResponse) {
+    option (google.api.http) = {get: "/v1/users/{target_id}/relationship"};
+  }
+  rpc ListFollowers(ListFollowersRequest) returns (ListFollowersResponse) {
+    option (google.api.http) = {get: "/v1/users/{user_id}/followers"};
+  }
+  rpc ListFollowing(ListFollowingRequest) returns (ListFollowingResponse) {
+    option (google.api.http) = {get: "/v1/users/{user_id}/following"};
+  }
+  rpc Feed(FeedRequest) returns (FeedResponse) {
+    option (google.api.http) = {get: "/v1/me/feed"};
+  }
+  // Posts with tags the caller follows or by authors they follow, newest first.
+  rpc ForYou(ForYouRequest) returns (ForYouResponse) {
+    option (google.api.http) = {get: "/v1/me/for-you"};
+  }
+  // Users the caller blocks or mutes.
+  rpc ListRelations(ListRelationsRequest) returns (ListRelationsResponse) {
+    option (google.api.http) = {get: "/v1/me/relations"};
+  }
+  rpc ListFollowedTags(ListFollowedTagsRequest) returns (ListFollowedTagsResponse) {
+    option (google.api.http) = {get: "/v1/me/tags"};
+  }
+  rpc UnhidePost(UnhidePostRequest) returns (UnhidePostResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{post_id}:unhide"
+      body: "*"
+    };
+  }
+  rpc HideTag(HideTagRequest) returns (HideTagResponse) {
+    option (google.api.http) = {
+      post: "/v1/tags/{tag}:hide"
+      body: "*"
+    };
+  }
+  rpc UnhideTag(UnhideTagRequest) returns (UnhideTagResponse) {
+    option (google.api.http) = {
+      post: "/v1/tags/{tag}:unhide"
+      body: "*"
+    };
+  }
+  // Hidden posts and tags ("show less like this").
+  rpc ListHidden(ListHiddenRequest) returns (ListHiddenResponse) {
+    option (google.api.http) = {get: "/v1/me/hidden"};
+  }
+  // Who to follow: followed-by-people-you-follow, then writers on your tags.
+  rpc SuggestUsers(SuggestUsersRequest) returns (SuggestUsersResponse) {
+    option (google.api.http) = {get: "/v1/me/suggestions"};
+  }
+  // IsBlocked answers "may viewer interact with owner?" for write paths.
+  rpc IsBlocked(IsBlockedRequest) returns (IsBlockedResponse);
+  // Subscribers lists users who get an email when author publishes.
+  rpc Subscribers(SubscribersRequest) returns (SubscribersResponse);
+}
+
+message Relationship {
+  int64 user_id = 1;
+  int64 target_id = 2;
+  bool following = 3;
+  bool followed_by = 4;
+  bool blocking = 5;
+  bool muting = 6;
+  bool subscribed = 7;
+  int64 followers = 8;
+  int64 following_count = 9;
+}
+
+message FollowRequest {
+  int64 target_id = 1;
+}
+
+message FollowResponse {
+  Relationship relationship = 1;
+}
+
+message UnfollowRequest {
+  int64 target_id = 1;
+}
+
+message UnfollowResponse {
+  Relationship relationship = 1;
+}
+
+message SetRelationRequest {
+  int64 target_id = 1;
+  RelationKind kind = 2;
+}
+
+message SetRelationResponse {
+  Relationship relationship = 1;
+}
+
+message ClearRelationRequest {
+  int64 target_id = 1;
+  RelationKind kind = 2;
+}
+
+message ClearRelationResponse {
+  Relationship relationship = 1;
+}
+
+message FollowTagRequest {
+  string tag = 1;
+}
+
+message FollowTagResponse {}
+
+message UnfollowTagRequest {
+  string tag = 1;
+}
+
+message UnfollowTagResponse {}
+
+message SubscribeRequest {
+  int64 author_id = 1;
+}
+
+message SubscribeResponse {
+  Relationship relationship = 1;
+}
+
+message UnsubscribeRequest {
+  int64 author_id = 1;
+}
+
+message UnsubscribeResponse {
+  Relationship relationship = 1;
+}
+
+message HidePostRequest {
+  int64 post_id = 1;
+}
+
+message HidePostResponse {}
+
+message GetRelationshipRequest {
+  int64 target_id = 1;
+}
+
+message GetRelationshipResponse {
+  Relationship relationship = 1;
+}
+
+message ListFollowersRequest {
+  int64 user_id = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message ListFollowersResponse {
+  repeated int64 user_ids = 1;
+  string next_cursor = 2;
+}
+
+message ListFollowingRequest {
+  int64 user_id = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message ListFollowingResponse {
+  repeated int64 user_ids = 1;
+  string next_cursor = 2;
+}
+
+message FeedItem {
+  int64 post_id = 1;
+  int64 author_id = 2;
+  google.protobuf.Timestamp published_at = 3;
+}
+
+message FeedRequest {
+  int32 limit = 1;
+  string cursor = 2;
+}
+
+message FeedResponse {
+  repeated FeedItem items = 1;
+  string next_cursor = 2;
+}
+
+message IsBlockedRequest {
+  int64 owner_id = 1;
+  int64 viewer_id = 2;
+}
+
+message IsBlockedResponse {
+  bool blocked = 1;
+}
+
+message SubscribersRequest {
+  int64 author_id = 1;
+  int64 after_user_id = 2;
+  int32 limit = 3;
+}
+
+message SubscribersResponse {
+  repeated int64 user_ids = 1;
+}
+
+message ListRelationsRequest {
+  RelationKind kind = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message ListRelationsResponse {
+  repeated int64 user_ids = 1;
+  string next_cursor = 2;
+}
+
+message ListFollowedTagsRequest {}
+
+message ListFollowedTagsResponse {
+  repeated string tags = 1;
+}
+
+message UnhidePostRequest {
+  int64 post_id = 1;
+}
+
+message UnhidePostResponse {}
+
+message HideTagRequest {
+  string tag = 1;
+}
+
+message HideTagResponse {}
+
+message UnhideTagRequest {
+  string tag = 1;
+}
+
+message UnhideTagResponse {}
+
+message ListHiddenRequest {}
+
+message ListHiddenResponse {
+  repeated int64 post_ids = 1;
+  repeated string tags = 2;
+}
+
+message SuggestedUser {
+  int64 user_id = 1;
+  // Followed by this many people the caller follows.
+  int64 mutual = 2;
+  // Recent posts on tags the caller follows.
+  int64 tag_posts = 3;
+  int64 followers = 4;
+}
+
+message SuggestUsersRequest {
+  int32 limit = 1;
+}
+
+message SuggestUsersResponse {
+  repeated SuggestedUser users = 1;
+}
+
+message ForYouRequest {
+  int32 limit = 1;
+  string cursor = 2;
+}
+
+message ForYouResponse {
+  repeated FeedItem items = 1;
+  string next_cursor = 2;
+}

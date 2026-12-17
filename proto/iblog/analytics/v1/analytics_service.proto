@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package iblog.analytics.v1;
+
+import "google/api/annotations.proto";
+
+// Tracking (anonymous allowed) and stats for authors.
+service AnalyticsService {
+  rpc TrackView(TrackViewRequest) returns (TrackViewResponse) {
+    option (google.api.http) = {
+      post: "/v1/track/view"
+      body: "*"
+    };
+  }
+  rpc TrackRead(TrackReadRequest) returns (TrackReadResponse) {
+    option (google.api.http) = {
+      post: "/v1/track/read"
+      body: "*"
+    };
+  }
+  // Stats for one of the caller's posts (admins: any post).
+  rpc PostStats(PostStatsRequest) returns (PostStatsResponse) {
+    option (google.api.http) = {get: "/v1/stats/posts/{post_id}"};
+  }
+  // Totals per post across the caller's posts.
+  rpc AuthorStats(AuthorStatsRequest) returns (AuthorStatsResponse) {
+    option (google.api.http) = {get: "/v1/stats/me"};
+  }
+  // Most viewed published posts over the last days (1-30).
+  rpc Trending(TrendingRequest) returns (TrendingResponse) {
+    option (google.api.http) = {get: "/v1/trending"};
+  }
+  // Admins only: site-wide totals per day.
+  rpc SiteStats(SiteStatsRequest) returns (SiteStatsResponse) {
+    option (google.api.http) = {get: "/v1/admin/stats"};
+  }
+  // Public: all-time views per post (a viewer counts once per hour), for
+  // post cards. At most 100 ids.
+  rpc GetPostViews(GetPostViewsRequest) returns (GetPostViewsResponse) {
+    option (google.api.http) = {get: "/v1/stats/views"};
+  }
+  // Admins only: site-wide totals since the warehouse began.
+  rpc SiteTotals(SiteTotalsRequest) returns (SiteTotalsResponse) {
+    option (google.api.http) = {get: "/v1/admin/stats/totals"};
+  }
+}
+
+message TrackViewRequest {
+  int64 post_id = 1;
+  // Anonymous readers send a client-generated id; signed-in users may omit it.
+  string session_id = 2;
+  string referrer = 3;
+}
+
+message TrackViewResponse {}
+
+message TrackReadRequest {
+  int64 post_id = 1;
+  string session_id = 2;
+  int32 seconds = 3;
+}
+
+message TrackReadResponse {}
+
+message DayStats {
+  // YYYY-MM-DD, UTC.
+  string day = 1;
+  int64 views = 2;
+  int64 unique_viewers = 3;
+  int64 reads = 4;
+  int64 read_seconds = 5;
+  int64 likes = 6;
+  int64 claps = 7;
+  int64 comments = 8;
+  // Site stats only: accounts registered and posts published that day.
+  int64 new_users = 9;
+  int64 new_posts = 10;
+}
+
+message PostStatsRequest {
+  int64 post_id = 1;
+  // YYYY-MM-DD, inclusive; default last 30 days.
+  string from = 2;
+  string to = 3;
+}
+
+message PostStatsResponse {
+  repeated DayStats days = 1;
+  DayStats total = 2;
+}
+
+message PostTotal {
+  int64 post_id = 1;
+  DayStats total = 2;
+}
+
+message AuthorStatsRequest {
+  string from = 1;
+  string to = 2;
+}
+
+message AuthorStatsResponse {
+  repeated PostTotal posts = 1;
+  DayStats total = 2;
+}
+
+message TrendingRequest {
+  int32 days = 1;
+  int32 limit = 2;
+}
+
+message TrendingPost {
+  int64 post_id = 1;
+  int64 views = 2;
+}
+
+message TrendingResponse {
+  repeated TrendingPost posts = 1;
+}
+
+message SiteStatsRequest {
+  string from = 1;
+  string to = 2;
+}
+
+message SiteStatsResponse {
+  repeated DayStats days = 1;
+  DayStats total = 2;
+}
+
+message SiteTotalsRequest {}
+
+message SiteTotalsResponse {
+  DayStats total = 1;
+}
+
+message GetPostViewsRequest {
+  repeated int64 post_ids = 1;
+}
+
+message GetPostViewsResponse {
+  // post id -> views; posts without views are absent.
+  map<int64, int64> views = 1;
+}

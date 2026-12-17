@@ -1,0 +1,504 @@
+syntax = "proto3";
+
+package iblog.content.v1;
+
+import "iblog/content/v1/events.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+service ContentService {
+  rpc CreatePost(CreatePostRequest) returns (CreatePostResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts"
+      body: "*"
+    };
+  }
+  // Creates a draft from a public web page (title, cover, article as
+  // Markdown, canonical_url back to it). Private addresses are refused.
+  rpc ImportPost(ImportPostRequest) returns (ImportPostResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts:import"
+      body: "*"
+    };
+  }
+  rpc UpdatePost(UpdatePostRequest) returns (UpdatePostResponse) {
+    option (google.api.http) = {
+      patch: "/v1/posts/{id}"
+      body: "*"
+    };
+  }
+  rpc PublishPost(PublishPostRequest) returns (PublishPostResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{id}:publish"
+      body: "*"
+    };
+  }
+  rpc SchedulePost(SchedulePostRequest) returns (SchedulePostResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{id}:schedule"
+      body: "*"
+    };
+  }
+  rpc UnpublishPost(UnpublishPostRequest) returns (UnpublishPostResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{id}:unpublish"
+      body: "*"
+    };
+  }
+  rpc DeletePost(DeletePostRequest) returns (DeletePostResponse) {
+    option (google.api.http) = {delete: "/v1/posts/{id}"};
+  }
+  rpc GetPost(GetPostRequest) returns (GetPostResponse) {
+    option (google.api.http) = {
+      get: "/v1/posts/{id}"
+      additional_bindings: {get: "/v1/posts/by-slug/{slug}"}
+    };
+  }
+  rpc ListPosts(ListPostsRequest) returns (ListPostsResponse) {
+    option (google.api.http) = {get: "/v1/posts"};
+  }
+  rpc ListRevisions(ListRevisionsRequest) returns (ListRevisionsResponse) {
+    option (google.api.http) = {get: "/v1/posts/{post_id}/revisions"};
+  }
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse) {
+    option (google.api.http) = {get: "/v1/categories"};
+  }
+  rpc CreateCategory(CreateCategoryRequest) returns (CreateCategoryResponse) {
+    option (google.api.http) = {
+      post: "/v1/categories"
+      body: "*"
+    };
+  }
+  rpc ListLabels(ListLabelsRequest) returns (ListLabelsResponse) {
+    option (google.api.http) = {get: "/v1/labels"};
+  }
+  // Admins only.
+  rpc CreateLabel(CreateLabelRequest) returns (CreateLabelResponse) {
+    option (google.api.http) = {
+      post: "/v1/labels"
+      body: "*"
+    };
+  }
+  // Admins only. Posts keep everything but the label.
+  rpc DeleteLabel(DeleteLabelRequest) returns (DeleteLabelResponse) {
+    option (google.api.http) = {delete: "/v1/labels/{id}"};
+  }
+  // Whoever may edit the post picks up to 5 curated labels.
+  rpc SetPostLabels(SetPostLabelsRequest) returns (SetPostLabelsResponse) {
+    option (google.api.http) = {
+      put: "/v1/posts/{post_id}/labels"
+      body: "*"
+    };
+  }
+  rpc CreateSeries(CreateSeriesRequest) returns (CreateSeriesResponse) {
+    option (google.api.http) = {
+      post: "/v1/series"
+      body: "*"
+    };
+  }
+  rpc UpdateSeries(UpdateSeriesRequest) returns (UpdateSeriesResponse) {
+    option (google.api.http) = {
+      patch: "/v1/series/{id}"
+      body: "*"
+    };
+  }
+  // The posts stay; only the grouping goes.
+  rpc DeleteSeries(DeleteSeriesRequest) returns (DeleteSeriesResponse) {
+    option (google.api.http) = {delete: "/v1/series/{id}"};
+  }
+  // Replaces the parts, in this order, with the series author's own posts.
+  rpc SetSeriesPosts(SetSeriesPostsRequest) returns (SetSeriesPostsResponse) {
+    option (google.api.http) = {
+      put: "/v1/series/{id}/posts"
+      body: "*"
+    };
+  }
+  // Readers see published parts; the author also sees drafts.
+  rpc GetSeries(GetSeriesRequest) returns (GetSeriesResponse) {
+    option (google.api.http) = {
+      get: "/v1/series/{id}"
+      additional_bindings: {get: "/v1/series/by-slug/{slug}"}
+    };
+  }
+  rpc ListSeries(ListSeriesRequest) returns (ListSeriesResponse) {
+    option (google.api.http) = {get: "/v1/users/{author_id}/series"};
+  }
+  // A post's place in its series: previous and next published parts.
+  rpc GetPostSeries(GetPostSeriesRequest) returns (GetPostSeriesResponse) {
+    option (google.api.http) = {get: "/v1/posts/{post_id}/series"};
+  }
+  // Copies an old version back as a new edit (the current text becomes a revision).
+  rpc RestoreRevision(RestoreRevisionRequest) returns (RestoreRevisionResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{post_id}/revisions/{version}:restore"
+      body: "*"
+    };
+  }
+  // Admins only; posts in it lose the category.
+  rpc DeleteCategory(DeleteCategoryRequest) returns (DeleteCategoryResponse) {
+    option (google.api.http) = {delete: "/v1/categories/{id}"};
+  }
+  // Popular tags across published posts.
+  rpc ListTags(ListTagsRequest) returns (ListTagsResponse) {
+    option (google.api.http) = {get: "/v1/tags"};
+  }
+  // Published posts sharing tags or the category, best match first.
+  rpc RelatedPosts(RelatedPostsRequest) returns (RelatedPostsResponse) {
+    option (google.api.http) = {get: "/v1/posts/{id}/related"};
+  }
+  // GetPostRefs returns the minimal view other contexts check before writing.
+  // Internal: not on the REST edge; needs the service token.
+  rpc GetPostRefs(GetPostRefsRequest) returns (GetPostRefsResponse);
+}
+
+message Post {
+  int64 id = 1;
+  int64 author_id = 2;
+  int64 publication_id = 3;
+  string title = 4;
+  string subtitle = 5;
+  string slug = 6;
+  string body = 7;
+  string excerpt = 8;
+  string cover_url = 9;
+  string canonical_url = 10;
+  int64 category_id = 11;
+  repeated string tags = 12;
+  PostStatus status = 13;
+  google.protobuf.Timestamp publish_at = 14;
+  google.protobuf.Timestamp published_at = 15;
+  int32 reading_minutes = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+  int64 version = 19;
+  repeated int64 label_ids = 20;
+}
+
+message PostRef {
+  int64 id = 1;
+  int64 author_id = 2;
+  int64 publication_id = 3;
+  PostStatus status = 4;
+  string slug = 5;
+  string title = 6;
+}
+
+message CreatePostRequest {
+  string title = 1;
+  string subtitle = 2;
+  string body = 3;
+  string cover_url = 4;
+  string canonical_url = 5;
+  int64 category_id = 6;
+  repeated string tags = 7;
+  int64 publication_id = 8;
+}
+
+message CreatePostResponse {
+  Post post = 1;
+}
+
+message ImportPostRequest {
+  // http(s), at most 2000 characters.
+  string url = 1;
+}
+
+message ImportPostResponse {
+  Post post = 1;
+}
+
+message UpdatePostRequest {
+  int64 id = 1;
+  // Version the client edited; a newer stored version is a conflict.
+  int64 version = 2;
+  optional string title = 3;
+  optional string subtitle = 4;
+  optional string body = 5;
+  optional string cover_url = 6;
+  optional string canonical_url = 7;
+  optional int64 category_id = 8;
+  repeated string tags = 9;
+  bool replace_tags = 10;
+  optional int64 publication_id = 11;
+}
+
+message UpdatePostResponse {
+  Post post = 1;
+}
+
+message PublishPostRequest {
+  int64 id = 1;
+  // Published but hidden from feeds and listings.
+  bool unlisted = 2;
+}
+
+message PublishPostResponse {
+  Post post = 1;
+}
+
+message SchedulePostRequest {
+  int64 id = 1;
+  google.protobuf.Timestamp publish_at = 2;
+}
+
+message SchedulePostResponse {
+  Post post = 1;
+}
+
+message UnpublishPostRequest {
+  int64 id = 1;
+}
+
+message UnpublishPostResponse {
+  Post post = 1;
+}
+
+message DeletePostRequest {
+  int64 id = 1;
+}
+
+message DeletePostResponse {}
+
+message GetPostRequest {
+  oneof by {
+    int64 id = 1;
+    string slug = 2;
+  }
+}
+
+message GetPostResponse {
+  Post post = 1;
+}
+
+message ListPostsRequest {
+  int64 author_id = 1;
+  int64 publication_id = 2;
+  string tag = 3;
+  int64 category_id = 4;
+  // Only the author may list their drafts.
+  bool drafts = 5;
+  int32 limit = 6;
+  string cursor = 7;
+  int64 label_id = 8;
+  // Full-text search in title and body.
+  string query = 9;
+  // Only these posts (e.g. trending ids from analytics), at most 100.
+  repeated int64 ids = 10;
+  // Admins may list any status across all authors; others get published.
+  PostStatus status = 11;
+}
+
+message ListPostsResponse {
+  repeated Post posts = 1;
+  string next_cursor = 2;
+}
+
+message Revision {
+  int64 version = 1;
+  string title = 2;
+  string subtitle = 3;
+  string body = 4;
+  int64 editor_id = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message ListRevisionsRequest {
+  int64 post_id = 1;
+}
+
+message ListRevisionsResponse {
+  repeated Revision revisions = 1;
+}
+
+message Category {
+  int64 id = 1;
+  string name = 2;
+}
+
+message ListCategoriesRequest {}
+
+message ListCategoriesResponse {
+  repeated Category categories = 1;
+}
+
+message CreateCategoryRequest {
+  string name = 1;
+}
+
+message CreateCategoryResponse {
+  Category category = 1;
+}
+
+message GetPostRefsRequest {
+  repeated int64 ids = 1;
+}
+
+message GetPostRefsResponse {
+  repeated PostRef posts = 1;
+}
+
+message Label {
+  int64 id = 1;
+  string name = 2;
+  // #rrggbb
+  string color = 3;
+}
+
+message ListLabelsRequest {}
+
+message ListLabelsResponse {
+  repeated Label labels = 1;
+}
+
+message CreateLabelRequest {
+  string name = 1;
+  string color = 2;
+}
+
+message CreateLabelResponse {
+  Label label = 1;
+}
+
+message DeleteLabelRequest {
+  int64 id = 1;
+}
+
+message DeleteLabelResponse {}
+
+message SetPostLabelsRequest {
+  int64 post_id = 1;
+  repeated int64 label_ids = 2;
+}
+
+message SetPostLabelsResponse {
+  repeated int64 label_ids = 1;
+}
+
+message Series {
+  int64 id = 1;
+  int64 author_id = 2;
+  string slug = 3;
+  string title = 4;
+  string description = 5;
+  // Parts visible to the caller.
+  int32 parts = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  int64 version = 9;
+}
+
+message SeriesPart {
+  int32 position = 1;
+  int64 post_id = 2;
+  string title = 3;
+  string slug = 4;
+  PostStatus status = 5;
+  google.protobuf.Timestamp published_at = 6;
+}
+
+message CreateSeriesRequest {
+  string title = 1;
+  string description = 2;
+}
+
+message CreateSeriesResponse {
+  Series series = 1;
+}
+
+message UpdateSeriesRequest {
+  int64 id = 1;
+  optional string title = 2;
+  optional string description = 3;
+  // Optimistic lock: the version the client edited.
+  int64 version = 4;
+}
+
+message UpdateSeriesResponse {
+  Series series = 1;
+}
+
+message DeleteSeriesRequest {
+  int64 id = 1;
+}
+
+message DeleteSeriesResponse {}
+
+message SetSeriesPostsRequest {
+  int64 id = 1;
+  repeated int64 post_ids = 2;
+  int64 version = 3;
+}
+
+message SetSeriesPostsResponse {
+  Series series = 1;
+  repeated SeriesPart parts = 2;
+}
+
+message GetSeriesRequest {
+  oneof by {
+    int64 id = 1;
+    string slug = 2;
+  }
+}
+
+message GetSeriesResponse {
+  Series series = 1;
+  repeated SeriesPart parts = 2;
+}
+
+message ListSeriesRequest {
+  int64 author_id = 1;
+}
+
+message ListSeriesResponse {
+  repeated Series series = 1;
+}
+
+message GetPostSeriesRequest {
+  int64 post_id = 1;
+}
+
+message GetPostSeriesResponse {
+  Series series = 1;
+  int32 position = 2;
+  SeriesPart prev = 3;
+  SeriesPart next = 4;
+  repeated SeriesPart parts = 5;
+}
+
+message RestoreRevisionRequest {
+  int64 post_id = 1;
+  int64 version = 2;
+}
+
+message RestoreRevisionResponse {
+  Post post = 1;
+}
+
+message DeleteCategoryRequest {
+  int64 id = 1;
+}
+
+message DeleteCategoryResponse {}
+
+message TagCount {
+  string tag = 1;
+  int64 posts = 2;
+}
+
+message ListTagsRequest {
+  int32 limit = 1;
+}
+
+message ListTagsResponse {
+  repeated TagCount tags = 1;
+}
+
+message RelatedPostsRequest {
+  int64 id = 1;
+  int32 limit = 2;
+}
+
+message RelatedPostsResponse {
+  repeated Post posts = 1;
+}

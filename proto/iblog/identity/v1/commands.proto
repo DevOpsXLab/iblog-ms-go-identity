@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package iblog.identity.v1;
+
+import "iblog/common/v1/meta.proto";
+
+// Topic: identity.purge.cmd.v1, key: user_id.
+message PurgeCommand {
+  iblog.common.v1.CommandMeta meta = 1;
+  oneof command {
+    StartPurge start = 2;
+  }
+}
+
+message StartPurge {
+  int64 user_id = 1;
+}

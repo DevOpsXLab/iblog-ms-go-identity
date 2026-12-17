@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package iblog.notification.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// In-app notifications and per-kind delivery preferences for the caller.
+service NotificationService {
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse) {
+    option (google.api.http) = {get: "/v1/notifications"};
+  }
+  rpc UnreadCount(UnreadCountRequest) returns (UnreadCountResponse) {
+    option (google.api.http) = {get: "/v1/notifications:unread-count"};
+  }
+  rpc MarkRead(MarkReadRequest) returns (MarkReadResponse) {
+    option (google.api.http) = {
+      post: "/v1/notifications:mark-read"
+      body: "*"
+    };
+  }
+  rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse) {
+    option (google.api.http) = {get: "/v1/notifications/preferences"};
+  }
+  rpc UpdatePreferences(UpdatePreferencesRequest) returns (UpdatePreferencesResponse) {
+    option (google.api.http) = {
+      put: "/v1/notifications/preferences"
+      body: "*"
+    };
+  }
+  // One-click unsubscribe from an email footer; no sign-in, the link is signed.
+  rpc UnsubscribeByLink(UnsubscribeByLinkRequest) returns (UnsubscribeByLinkResponse) {
+    option (google.api.http) = {
+      post: "/v1/notifications:unsubscribe"
+      body: "*"
+    };
+  }
+}
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_FOLLOW = 1;
+  KIND_LIKE = 2;
+  KIND_CLAP = 3;
+  KIND_COMMENT = 4;
+  KIND_COMMENT_LIKE = 5;
+  KIND_NEW_POST = 6;
+  KIND_MENTION = 7;
+}
+
+// One row groups repeated activity, e.g. "Ann and 4 others liked your post".
+message Notification {
+  int64 id = 1;
+  Kind kind = 2;
+  // Latest actor; count is how many distinct actors are folded in.
+  int64 actor_id = 3;
+  int32 count = 4;
+  int64 post_id = 5;
+  int64 comment_id = 6;
+  string excerpt = 7;
+  bool read = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message ListNotificationsRequest {
+  int32 limit = 1;
+  string cursor = 2;
+  bool unread_only = 3;
+}
+
+message ListNotificationsResponse {
+  repeated Notification notifications = 1;
+  string next_cursor = 2;
+}
+
+message UnreadCountRequest {}
+
+message UnreadCountResponse {
+  int64 count = 1;
+}
+
+message MarkReadRequest {
+  // Empty means all.
+  repeated int64 ids = 1;
+}
+
+message MarkReadResponse {
+  int64 unread = 1;
+}
+
+message Preference {
+  Kind kind = 1;
+  bool in_app = 2;
+  bool email = 3;
+}
+
+message GetPreferencesRequest {}
+
+message GetPreferencesResponse {
+  repeated Preference preferences = 1;
+}
+
+message UpdatePreferencesRequest {
+  repeated Preference preferences = 1;
+}
+
+message UpdatePreferencesResponse {
+  repeated Preference preferences = 1;
+}
+
+message UnsubscribeByLinkRequest {
+  int64 user_id = 1;
+  Kind kind = 2;
+  string signature = 3;
+}
+
+message UnsubscribeByLinkResponse {}

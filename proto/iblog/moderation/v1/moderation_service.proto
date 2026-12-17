@@ -1,0 +1,160 @@
+syntax = "proto3";
+
+package iblog.moderation.v1;
+
+import "iblog/moderation/v1/events.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// Reports from readers and sanctions by moderators. Everything except
+// FileReport and GetMySanction needs the "moderator" or "admin" role.
+service ModerationService {
+  rpc FileReport(FileReportRequest) returns (FileReportResponse) {
+    option (google.api.http) = {
+      post: "/v1/reports"
+      body: "*"
+    };
+  }
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse) {
+    option (google.api.http) = {get: "/v1/moderation/reports"};
+  }
+  rpc ResolveReport(ResolveReportRequest) returns (ResolveReportResponse) {
+    option (google.api.http) = {
+      post: "/v1/moderation/reports/{report_id}:resolve"
+      body: "*"
+    };
+  }
+  rpc SanctionUser(SanctionUserRequest) returns (SanctionUserResponse) {
+    option (google.api.http) = {
+      post: "/v1/moderation/users/{user_id}:sanction"
+      body: "*"
+    };
+  }
+  rpc LiftSanction(LiftSanctionRequest) returns (LiftSanctionResponse) {
+    option (google.api.http) = {
+      post: "/v1/moderation/users/{user_id}:lift"
+      body: "*"
+    };
+  }
+  rpc GetSanction(GetSanctionRequest) returns (GetSanctionResponse) {
+    option (google.api.http) = {get: "/v1/moderation/users/{user_id}/sanction"};
+  }
+  rpc GetMySanction(GetMySanctionRequest) returns (GetMySanctionResponse) {
+    option (google.api.http) = {get: "/v1/me/sanction"};
+  }
+  // Moderators: users under an active sanction.
+  rpc ListSanctions(ListSanctionsRequest) returns (ListSanctionsResponse) {
+    option (google.api.http) = {get: "/v1/moderation/sanctions"};
+  }
+}
+
+enum ReportStatus {
+  REPORT_STATUS_UNSPECIFIED = 0;
+  REPORT_STATUS_OPEN = 1;
+  REPORT_STATUS_ACTIONED = 2;
+  REPORT_STATUS_DISMISSED = 3;
+}
+
+message Report {
+  int64 id = 1;
+  int64 reporter_id = 2;
+  TargetType target_type = 3;
+  int64 target_id = 4;
+  int64 target_owner_id = 5;
+  // One of: spam, harassment, hate, violence, sexual, misinformation, copyright, other.
+  string reason = 6;
+  string note = 7;
+  ReportStatus status = 8;
+  string resolution = 9;
+  int64 resolved_by = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp resolved_at = 12;
+}
+
+message Sanction {
+  int64 user_id = 1;
+  string reason = 2;
+  // Unset = permanent ban.
+  google.protobuf.Timestamp until = 3;
+  int64 actor_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message FileReportRequest {
+  TargetType target_type = 1;
+  int64 target_id = 2;
+  string reason = 3;
+  string note = 4;
+}
+
+message FileReportResponse {
+  Report report = 1;
+}
+
+message ListReportsRequest {
+  ReportStatus status = 1;
+  int32 limit = 2;
+  string cursor = 3;
+  // Optional: only reports about this user.
+  int64 target_owner_id = 4;
+}
+
+message ListReportsResponse {
+  repeated Report reports = 1;
+  string next_cursor = 2;
+}
+
+message ResolveReportRequest {
+  int64 report_id = 1;
+  // true = actioned, false = dismissed.
+  bool actioned = 2;
+  string resolution = 3;
+  // With actioned: also delete the reported post or comment.
+  bool remove = 4;
+}
+
+message ResolveReportResponse {
+  Report report = 1;
+}
+
+message SanctionUserRequest {
+  int64 user_id = 1;
+  string reason = 2;
+  // 0 = permanent ban (admin only).
+  int32 days = 3;
+}
+
+message SanctionUserResponse {
+  Sanction sanction = 1;
+}
+
+message LiftSanctionRequest {
+  int64 user_id = 1;
+}
+
+message LiftSanctionResponse {}
+
+message GetSanctionRequest {
+  int64 user_id = 1;
+}
+
+message GetSanctionResponse {
+  // Unset when the user is in good standing.
+  Sanction sanction = 1;
+}
+
+message GetMySanctionRequest {}
+
+message GetMySanctionResponse {
+  Sanction sanction = 1;
+}
+
+message ListSanctionsRequest {
+  int32 limit = 1;
+  string cursor = 2;
+}
+
+message ListSanctionsResponse {
+  repeated Sanction sanctions = 1;
+  string next_cursor = 2;
+}

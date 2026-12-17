@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package iblog.media.v1;
+
+import "iblog/common/v1/meta.proto";
+
+// Topic: media.asset.v1, key: asset_id.
+message AssetEvent {
+  iblog.common.v1.EventMeta meta = 1;
+  oneof event {
+    AssetUploaded uploaded = 2;
+    ThumbnailReady thumbnail_ready = 3;
+  }
+}
+
+message AssetUploaded {
+  string asset_id = 1;
+  int64 owner_id = 2;
+  string object_key = 3;
+  string mime_type = 4;
+  int64 size_bytes = 5;
+}
+
+message ThumbnailReady {
+  string asset_id = 1;
+  string object_key = 2;
+  string thumbnail_key = 3;
+}
+
+// Topic: media.thumbnail.cmd.v1, key: asset_id.
+message ThumbnailCommand {
+  iblog.common.v1.CommandMeta meta = 1;
+  oneof command {
+    MakeThumbnail make = 2;
+  }
+}
+
+message MakeThumbnail {
+  string asset_id = 1;
+  string object_key = 2;
+  int32 width = 3;
+}

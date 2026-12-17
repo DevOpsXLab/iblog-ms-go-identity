@@ -1,0 +1,381 @@
+syntax = "proto3";
+
+package iblog.engagement.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+service EngagementService {
+  rpc Like(LikeRequest) returns (LikeResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{post_id}/like"
+      body: "*"
+    };
+  }
+  rpc Unlike(UnlikeRequest) returns (UnlikeResponse) {
+    option (google.api.http) = {delete: "/v1/posts/{post_id}/like"};
+  }
+  rpc Clap(ClapRequest) returns (ClapResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{post_id}/claps"
+      body: "*"
+    };
+  }
+  rpc Bookmark(BookmarkRequest) returns (BookmarkResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{post_id}/bookmark"
+      body: "*"
+    };
+  }
+  rpc Unbookmark(UnbookmarkRequest) returns (UnbookmarkResponse) {
+    option (google.api.http) = {delete: "/v1/posts/{post_id}/bookmark"};
+  }
+  rpc ListBookmarks(ListBookmarksRequest) returns (ListBookmarksResponse) {
+    option (google.api.http) = {get: "/v1/me/bookmarks"};
+  }
+  rpc AddComment(AddCommentRequest) returns (AddCommentResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{post_id}/comments"
+      body: "*"
+    };
+  }
+  rpc EditComment(EditCommentRequest) returns (EditCommentResponse) {
+    option (google.api.http) = {
+      patch: "/v1/comments/{id}"
+      body: "*"
+    };
+  }
+  rpc DeleteComment(DeleteCommentRequest) returns (DeleteCommentResponse) {
+    option (google.api.http) = {delete: "/v1/comments/{id}"};
+  }
+  rpc LikeComment(LikeCommentRequest) returns (LikeCommentResponse) {
+    option (google.api.http) = {
+      post: "/v1/comments/{id}/like"
+      body: "*"
+    };
+  }
+  rpc ListComments(ListCommentsRequest) returns (ListCommentsResponse) {
+    option (google.api.http) = {get: "/v1/posts/{post_id}/comments"};
+  }
+  // GetStats returns counters for posts plus what the caller did to each.
+  rpc GetStats(GetStatsRequest) returns (GetStatsResponse) {
+    option (google.api.http) = {get: "/v1/posts:stats"};
+  }
+  rpc CreateList(CreateListRequest) returns (CreateListResponse) {
+    option (google.api.http) = {
+      post: "/v1/lists"
+      body: "*"
+    };
+  }
+  rpc DeleteList(DeleteListRequest) returns (DeleteListResponse) {
+    option (google.api.http) = {delete: "/v1/lists/{id}"};
+  }
+  rpc AddToList(AddToListRequest) returns (AddToListResponse) {
+    option (google.api.http) = {
+      put: "/v1/lists/{list_id}/posts/{post_id}"
+      body: "*"
+    };
+  }
+  rpc RemoveFromList(RemoveFromListRequest) returns (RemoveFromListResponse) {
+    option (google.api.http) = {delete: "/v1/lists/{list_id}/posts/{post_id}"};
+  }
+  rpc GetList(GetListRequest) returns (GetListResponse) {
+    option (google.api.http) = {get: "/v1/lists/{id}"};
+  }
+  rpc ListMyLists(ListMyListsRequest) returns (ListMyListsResponse) {
+    option (google.api.http) = {get: "/v1/me/lists"};
+  }
+  // The passage is cut from the post's current text by [start, end) in
+  // characters; clients cannot store their own text.
+  rpc AddHighlight(AddHighlightRequest) returns (AddHighlightResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts/{post_id}/highlights"
+      body: "*"
+    };
+  }
+  // Its owner or an admin.
+  rpc DeleteHighlight(DeleteHighlightRequest) returns (DeleteHighlightResponse) {
+    option (google.api.http) = {delete: "/v1/highlights/{id}"};
+  }
+  // Top passages by distinct readers, plus the caller's own.
+  rpc ListHighlights(ListHighlightsRequest) returns (ListHighlightsResponse) {
+    option (google.api.http) = {get: "/v1/posts/{post_id}/highlights"};
+  }
+  rpc UnlikeComment(UnlikeCommentRequest) returns (UnlikeCommentResponse) {
+    option (google.api.http) = {delete: "/v1/comments/{id}/like"};
+  }
+  rpc UpdateList(UpdateListRequest) returns (UpdateListResponse) {
+    option (google.api.http) = {
+      patch: "/v1/lists/{id}"
+      body: "*"
+    };
+  }
+  // A user's public reading lists.
+  rpc ListUserLists(ListUserListsRequest) returns (ListUserListsResponse) {
+    option (google.api.http) = {get: "/v1/users/{user_id}/lists"};
+  }
+  // Admins only: every comment, newest first (moderation queue).
+  rpc ListAllComments(ListAllCommentsRequest) returns (ListAllCommentsResponse) {
+    option (google.api.http) = {get: "/v1/admin/comments"};
+  }
+}
+
+message PostStats {
+  int64 post_id = 1;
+  int64 likes = 2;
+  int64 claps = 3;
+  int64 comments = 4;
+  int64 bookmarks = 5;
+  // Caller's own state; false/0 for anonymous callers.
+  bool liked = 6;
+  int32 my_claps = 7;
+  bool bookmarked = 8;
+}
+
+message Comment {
+  int64 id = 1;
+  int64 post_id = 2;
+  int64 author_id = 3;
+  int64 parent_id = 4;
+  string body = 5;
+  int64 likes = 6;
+  bool deleted = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp edited_at = 9;
+}
+
+message ReadingList {
+  int64 id = 1;
+  int64 owner_id = 2;
+  string name = 3;
+  bool public = 4;
+  repeated int64 post_ids = 5;
+}
+
+message LikeRequest {
+  int64 post_id = 1;
+}
+
+message LikeResponse {
+  PostStats stats = 1;
+}
+
+message UnlikeRequest {
+  int64 post_id = 1;
+}
+
+message UnlikeResponse {
+  PostStats stats = 1;
+}
+
+message ClapRequest {
+  int64 post_id = 1;
+  int32 count = 2;
+}
+
+message ClapResponse {
+  PostStats stats = 1;
+}
+
+message BookmarkRequest {
+  int64 post_id = 1;
+}
+
+message BookmarkResponse {
+  PostStats stats = 1;
+}
+
+message UnbookmarkRequest {
+  int64 post_id = 1;
+}
+
+message UnbookmarkResponse {
+  PostStats stats = 1;
+}
+
+message ListBookmarksRequest {
+  int32 limit = 1;
+  string cursor = 2;
+}
+
+message ListBookmarksResponse {
+  repeated int64 post_ids = 1;
+  string next_cursor = 2;
+}
+
+message AddCommentRequest {
+  int64 post_id = 1;
+  int64 parent_id = 2;
+  string body = 3;
+}
+
+message AddCommentResponse {
+  Comment comment = 1;
+}
+
+message EditCommentRequest {
+  int64 id = 1;
+  string body = 2;
+}
+
+message EditCommentResponse {
+  Comment comment = 1;
+}
+
+message DeleteCommentRequest {
+  int64 id = 1;
+}
+
+message DeleteCommentResponse {}
+
+message LikeCommentRequest {
+  int64 id = 1;
+}
+
+message LikeCommentResponse {
+  Comment comment = 1;
+}
+
+message ListCommentsRequest {
+  int64 post_id = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message ListCommentsResponse {
+  repeated Comment comments = 1;
+  string next_cursor = 2;
+}
+
+message GetStatsRequest {
+  repeated int64 post_ids = 1;
+}
+
+message GetStatsResponse {
+  repeated PostStats stats = 1;
+}
+
+message CreateListRequest {
+  string name = 1;
+  bool public = 2;
+}
+
+message CreateListResponse {
+  ReadingList list = 1;
+}
+
+message DeleteListRequest {
+  int64 id = 1;
+}
+
+message DeleteListResponse {}
+
+message AddToListRequest {
+  int64 list_id = 1;
+  int64 post_id = 2;
+}
+
+message AddToListResponse {
+  ReadingList list = 1;
+}
+
+message RemoveFromListRequest {
+  int64 list_id = 1;
+  int64 post_id = 2;
+}
+
+message RemoveFromListResponse {
+  ReadingList list = 1;
+}
+
+message GetListRequest {
+  int64 id = 1;
+}
+
+message GetListResponse {
+  ReadingList list = 1;
+}
+
+message ListMyListsRequest {}
+
+message ListMyListsResponse {
+  repeated ReadingList lists = 1;
+}
+
+message Highlight {
+  int64 id = 1;
+  int64 post_id = 2;
+  int64 user_id = 3;
+  string text = 4;
+  int32 start = 5;
+  int32 end = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message TopHighlight {
+  string text = 1;
+  int32 start = 2;
+  int32 end = 3;
+  int64 readers = 4;
+}
+
+message AddHighlightRequest {
+  int64 post_id = 1;
+  int32 start = 2;
+  int32 end = 3;
+}
+
+message AddHighlightResponse {
+  Highlight highlight = 1;
+}
+
+message DeleteHighlightRequest {
+  int64 id = 1;
+}
+
+message DeleteHighlightResponse {}
+
+message ListHighlightsRequest {
+  int64 post_id = 1;
+}
+
+message ListHighlightsResponse {
+  repeated TopHighlight top = 1;
+  repeated Highlight mine = 2;
+}
+
+message UnlikeCommentRequest {
+  int64 id = 1;
+}
+
+message UnlikeCommentResponse {
+  Comment comment = 1;
+}
+
+message UpdateListRequest {
+  int64 id = 1;
+  optional string name = 2;
+  optional bool public = 3;
+}
+
+message UpdateListResponse {
+  ReadingList list = 1;
+}
+
+message ListUserListsRequest {
+  int64 user_id = 1;
+}
+
+message ListUserListsResponse {
+  repeated ReadingList lists = 1;
+}
+
+message ListAllCommentsRequest {
+  int32 limit = 1;
+  string cursor = 2;
+}
+
+message ListAllCommentsResponse {
+  repeated Comment comments = 1;
+  string next_cursor = 2;
+}

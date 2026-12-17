@@ -1,0 +1,351 @@
+syntax = "proto3";
+
+package iblog.identity.v1;
+
+import "iblog/common/v1/meta.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+service IdentityService {
+  rpc Register(RegisterRequest) returns (RegisterResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/register"
+      body: "*"
+    };
+  }
+  rpc Login(LoginRequest) returns (LoginResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/login"
+      body: "*"
+    };
+  }
+  // LoginMfa finishes a login that answered with mfa_token.
+  rpc LoginMfa(LoginMfaRequest) returns (LoginMfaResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/login:mfa"
+      body: "*"
+    };
+  }
+  rpc Refresh(RefreshRequest) returns (RefreshResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/refresh"
+      body: "*"
+    };
+  }
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/logout"
+      body: "*"
+    };
+  }
+  rpc GetUser(GetUserRequest) returns (GetUserResponse) {
+    option (google.api.http) = {
+      get: "/v1/users/{id}"
+      additional_bindings: {get: "/v1/users/by-username/{username}"}
+    };
+  }
+  // Internal: not on the REST edge; needs the service token.
+  rpc GetUsers(GetUsersRequest) returns (GetUsersResponse);
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {
+    option (google.api.http) = {
+      patch: "/v1/me"
+      body: "*"
+    };
+  }
+  rpc RequestDeletion(RequestDeletionRequest) returns (RequestDeletionResponse) {
+    option (google.api.http) = {delete: "/v1/me"};
+  }
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse) {
+    option (google.api.http) = {
+      post: "/v1/me/password"
+      body: "*"
+    };
+  }
+  rpc SendEmailVerification(SendEmailVerificationRequest) returns (SendEmailVerificationResponse) {
+    option (google.api.http) = {
+      post: "/v1/me/email:send-verification"
+      body: "*"
+    };
+  }
+  rpc VerifyEmail(VerifyEmailRequest) returns (VerifyEmailResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/verify-email"
+      body: "*"
+    };
+  }
+  rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/password-reset"
+      body: "*"
+    };
+  }
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/password-reset:confirm"
+      body: "*"
+    };
+  }
+  rpc StartMfa(StartMfaRequest) returns (StartMfaResponse) {
+    option (google.api.http) = {
+      post: "/v1/me/mfa:start"
+      body: "*"
+    };
+  }
+  rpc ConfirmMfa(ConfirmMfaRequest) returns (ConfirmMfaResponse) {
+    option (google.api.http) = {
+      post: "/v1/me/mfa:confirm"
+      body: "*"
+    };
+  }
+  rpc DisableMfa(DisableMfaRequest) returns (DisableMfaResponse) {
+    option (google.api.http) = {
+      post: "/v1/me/mfa:disable"
+      body: "*"
+    };
+  }
+  rpc RegenerateBackupCodes(RegenerateBackupCodesRequest) returns (RegenerateBackupCodesResponse) {
+    option (google.api.http) = {
+      post: "/v1/me/mfa/backup-codes"
+      body: "*"
+    };
+  }
+  rpc GetMfaStatus(GetMfaStatusRequest) returns (GetMfaStatusResponse) {
+    option (google.api.http) = {get: "/v1/me/mfa"};
+  }
+  // The caller's signed-in sessions (refresh tokens), newest first.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option (google.api.http) = {get: "/v1/me/sessions"};
+  }
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse) {
+    option (google.api.http) = {delete: "/v1/me/sessions/{id}"};
+  }
+  // Admins only: find accounts by username or email prefix.
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option (google.api.http) = {get: "/v1/admin/users"};
+  }
+}
+
+message User {
+  int64 id = 1;
+  string username = 2;
+  string email = 3;
+  bool email_verified = 4;
+  string display_name = 5;
+  string bio = 6;
+  string avatar_url = 7;
+  repeated string roles = 8;
+  int64 pinned_post_id = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp deleted_at = 11;
+}
+
+message TokenPair {
+  string access_token = 1;
+  google.protobuf.Timestamp access_expires_at = 2;
+  string refresh_token = 3;
+  google.protobuf.Timestamp refresh_expires_at = 4;
+}
+
+message RegisterRequest {
+  string username = 1;
+  string email = 2;
+  string password = 3;
+  string display_name = 4;
+}
+
+message RegisterResponse {
+  User user = 1;
+  TokenPair tokens = 2;
+}
+
+message LoginRequest {
+  // Username or email.
+  string login = 1;
+  string password = 2;
+  // TOTP or backup code; required when MFA is on.
+  string mfa_code = 3;
+}
+
+message LoginResponse {
+  User user = 1;
+  TokenPair tokens = 2;
+  // Set (and user/tokens unset) when the account has MFA and no code was
+  // sent: pass it to LoginMfa with the code. Valid for 5 minutes.
+  string mfa_token = 3;
+}
+
+message LoginMfaRequest {
+  string mfa_token = 1;
+  string code = 2;
+}
+
+message LoginMfaResponse {
+  User user = 1;
+  TokenPair tokens = 2;
+}
+
+message RefreshRequest {
+  string refresh_token = 1;
+}
+
+message RefreshResponse {
+  TokenPair tokens = 1;
+}
+
+message LogoutRequest {
+  string refresh_token = 1;
+  // Revoke every session of the caller.
+  bool all = 2;
+}
+
+message LogoutResponse {}
+
+message GetUserRequest {
+  oneof by {
+    int64 id = 1;
+    string username = 2;
+  }
+}
+
+message GetUserResponse {
+  User user = 1;
+}
+
+message GetUsersRequest {
+  repeated int64 ids = 1;
+}
+
+message GetUsersResponse {
+  repeated iblog.common.v1.UserRef users = 1;
+}
+
+message UpdateProfileRequest {
+  optional string display_name = 1;
+  optional string bio = 2;
+  optional string avatar_url = 3;
+  optional int64 pinned_post_id = 4;
+}
+
+message UpdateProfileResponse {
+  User user = 1;
+}
+
+message RequestDeletionRequest {
+  // The current password, so a stolen token cannot delete the account.
+  string password = 1;
+}
+
+message RequestDeletionResponse {
+  google.protobuf.Timestamp purge_at = 1;
+}
+
+message ChangePasswordRequest {
+  string current_password = 1;
+  string new_password = 2;
+}
+
+// Every other session is signed out; these tokens replace the caller's.
+message ChangePasswordResponse {
+  TokenPair tokens = 1;
+}
+
+message SendEmailVerificationRequest {}
+
+message SendEmailVerificationResponse {}
+
+message VerifyEmailRequest {
+  string token = 1;
+}
+
+message VerifyEmailResponse {
+  User user = 1;
+}
+
+message RequestPasswordResetRequest {
+  string email = 1;
+}
+
+// Always empty: the answer never reveals whether the address has an account.
+message RequestPasswordResetResponse {}
+
+message ResetPasswordRequest {
+  string token = 1;
+  string new_password = 2;
+}
+
+message ResetPasswordResponse {}
+
+message StartMfaRequest {
+  string password = 1;
+}
+
+message StartMfaResponse {
+  // Base32 secret for manual entry.
+  string secret = 1;
+  // otpauth:// URI for a QR code.
+  string otpauth_url = 2;
+}
+
+message ConfirmMfaRequest {
+  string code = 1;
+}
+
+message ConfirmMfaResponse {
+  // Shown once; each works one time in place of a TOTP code.
+  repeated string backup_codes = 1;
+}
+
+message DisableMfaRequest {
+  string password = 1;
+  // TOTP or backup code.
+  string code = 2;
+}
+
+message DisableMfaResponse {}
+
+message GetMfaStatusRequest {}
+
+message GetMfaStatusResponse {
+  bool enabled = 1;
+  google.protobuf.Timestamp enabled_at = 2;
+  int32 backup_codes_left = 3;
+}
+
+message RegenerateBackupCodesRequest {
+  string code = 1;
+}
+
+message RegenerateBackupCodesResponse {
+  repeated string backup_codes = 1;
+}
+
+message Session {
+  string id = 1;
+  google.protobuf.Timestamp created_at = 2;
+  google.protobuf.Timestamp expires_at = 3;
+  // The session of the token that asked.
+  bool current = 4;
+}
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+}
+
+message RevokeSessionRequest {
+  string id = 1;
+}
+
+message RevokeSessionResponse {}
+
+message ListUsersRequest {
+  string query = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message ListUsersResponse {
+  repeated User users = 1;
+  string next_cursor = 2;
+}

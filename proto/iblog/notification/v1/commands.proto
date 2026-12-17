@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package iblog.notification.v1;
+
+import "iblog/common/v1/meta.proto";
+
+// Topic: notification.email.cmd.v1, key: recipient user_id.
+message EmailCommand {
+  iblog.common.v1.CommandMeta meta = 1;
+  oneof command {
+    SendEmail send = 2;
+  }
+}
+
+message SendEmail {
+  // Same dedupe_id is sent at most once.
+  string dedupe_id = 1;
+  int64 to_user_id = 2;
+  string to_email = 3;
+  // Template name, e.g. "verify_email", "new_post".
+  string template = 4;
+  map<string, string> vars = 5;
+}

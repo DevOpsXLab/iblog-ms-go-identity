@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package iblog.engagement.v1;
+
+import "iblog/common/v1/meta.proto";
+
+// Topic: engagement.v1, key: post_id.
+message EngagementEvent {
+  iblog.common.v1.EventMeta meta = 1;
+  oneof event {
+    PostLiked liked = 2;
+    PostUnliked unliked = 3;
+    Clapped clapped = 4;
+    CommentAdded comment_added = 5;
+    CommentEdited comment_edited = 6;
+    CommentDeleted comment_deleted = 7;
+    CommentLiked comment_liked = 8;
+    Bookmarked bookmarked = 9;
+    Unbookmarked unbookmarked = 10;
+    HighlightAdded highlight_added = 11;
+    ListItemAdded list_item_added = 12;
+  }
+}
+
+message PostLiked {
+  int64 post_id = 1;
+  int64 user_id = 2;
+  int64 author_id = 3;
+}
+
+message PostUnliked {
+  int64 post_id = 1;
+  int64 user_id = 2;
+}
+
+message Clapped {
+  int64 post_id = 1;
+  int64 user_id = 2;
+  int32 count = 3;
+  int64 author_id = 4;
+}
+
+message CommentAdded {
+  int64 comment_id = 1;
+  int64 post_id = 2;
+  int64 author_id = 3;
+  int64 parent_id = 4;
+  int64 post_author_id = 5;
+  string excerpt = 6;
+  repeated string mentions = 7;
+}
+
+message CommentEdited {
+  int64 comment_id = 1;
+  int64 post_id = 2;
+  // Usernames newly @mentioned by this edit.
+  repeated string mentions = 3;
+  int64 author_id = 4;
+}
+
+message CommentDeleted {
+  int64 comment_id = 1;
+  int64 post_id = 2;
+}
+
+message CommentLiked {
+  int64 comment_id = 1;
+  int64 post_id = 2;
+  int64 user_id = 3;
+  int64 comment_author_id = 4;
+}
+
+message Bookmarked {
+  int64 post_id = 1;
+  int64 user_id = 2;
+}
+
+message Unbookmarked {
+  int64 post_id = 1;
+  int64 user_id = 2;
+}
+
+message HighlightAdded {
+  int64 highlight_id = 1;
+  int64 post_id = 2;
+  int64 user_id = 3;
+}
+
+message ListItemAdded {
+  int64 list_id = 1;
+  int64 post_id = 2;
+  int64 user_id = 3;
+}

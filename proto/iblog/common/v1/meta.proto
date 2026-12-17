@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package iblog.common.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// EventMeta heads every message on an event topic (*.v1).
+message EventMeta {
+  // UUIDv7. Consumers dedupe on it (inbox).
+  string event_id = 1;
+  // e.g. "content.post.published". Also sent as the "event-type" header.
+  string event_type = 2;
+  // Aggregate the event belongs to; equals the Kafka key.
+  string aggregate_id = 3;
+  // Monotonic per aggregate; lets projections drop stale events.
+  int64 aggregate_version = 4;
+  google.protobuf.Timestamp occurred_at = 5;
+  // W3C traceparent of the request that caused the event.
+  string trace_parent = 6;
+  // Service that produced the event.
+  string producer = 7;
+}
+
+// CommandMeta heads every message on a command topic (*.cmd.v1).
+message CommandMeta {
+  string command_id = 1;
+  string command_type = 2;
+  string key = 3;
+  google.protobuf.Timestamp issued_at = 4;
+  // How many times the command has been tried (0 on first delivery).
+  int32 attempt = 5;
+  string trace_parent = 6;
+  string producer = 7;
+}
+
+// UserRef is the denormalised user other contexts keep in projections.
+message UserRef {
+  int64 id = 1;
+  string username = 2;
+  string display_name = 3;
+  string avatar_url = 4;
+}
+
+message PageRequest {
+  int32 limit = 1;
+  string cursor = 2;
+}
+
+message PageResponse {
+  string next_cursor = 1;
+}

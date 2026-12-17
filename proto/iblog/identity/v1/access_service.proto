@@ -1,0 +1,228 @@
+syntax = "proto3";
+
+package iblog.identity.v1;
+
+import "iblog/identity/v1/identity_service.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// Access control (the monolith's Guard): roles and their permissions, ABAC
+// policies, other users' sessions, and the audit log. Every call but
+// GetMyAccess needs the permission named on it.
+service AccessService {
+  // The caller's roles with their permissions.
+  rpc GetMyAccess(GetMyAccessRequest) returns (GetMyAccessResponse) {
+    option (google.api.http) = {get: "/v1/access/me"};
+  }
+  // role.read
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+    option (google.api.http) = {get: "/v1/access/roles"};
+  }
+  // role.write
+  rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse) {
+    option (google.api.http) = {
+      post: "/v1/access/roles"
+      body: "*"
+    };
+  }
+  // role.write; system roles cannot be deleted.
+  rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse) {
+    option (google.api.http) = {delete: "/v1/access/roles/{name}"};
+  }
+  // role.write
+  rpc GrantPermission(GrantPermissionRequest) returns (GrantPermissionResponse) {
+    option (google.api.http) = {
+      post: "/v1/access/roles/{role}/permissions"
+      body: "*"
+    };
+  }
+  // role.write
+  rpc RevokePermission(RevokePermissionRequest) returns (RevokePermissionResponse) {
+    option (google.api.http) = {delete: "/v1/access/roles/{role}/permissions/{code}"};
+  }
+  // permission.read
+  rpc ListPermissions(ListPermissionsRequest) returns (ListPermissionsResponse) {
+    option (google.api.http) = {get: "/v1/access/permissions"};
+  }
+  // policy.read. With role: the role's policies plus global ones, in
+  // evaluation order.
+  rpc ListPolicies(ListPoliciesRequest) returns (ListPoliciesResponse) {
+    option (google.api.http) = {get: "/v1/access/policies"};
+  }
+  // policy.write. An empty id creates.
+  rpc SavePolicy(SavePolicyRequest) returns (SavePolicyResponse) {
+    option (google.api.http) = {
+      post: "/v1/access/policies"
+      body: "*"
+    };
+  }
+  // policy.write
+  rpc DeletePolicy(DeletePolicyRequest) returns (DeletePolicyResponse) {
+    option (google.api.http) = {delete: "/v1/access/policies/{id}"};
+  }
+  // session.read
+  rpc ListUserSessions(ListUserSessionsRequest) returns (ListUserSessionsResponse) {
+    option (google.api.http) = {get: "/v1/access/users/{user_id}/sessions"};
+  }
+  // session.revoke: signs the user out everywhere.
+  rpc RevokeUserSessions(RevokeUserSessionsRequest) returns (RevokeUserSessionsResponse) {
+    option (google.api.http) = {delete: "/v1/access/users/{user_id}/sessions"};
+  }
+  // Internal (service token): every role with its permissions and every
+  // enabled policy, for edges that evaluate policies themselves (the
+  // gateway's app.access gate). Not on the REST edge.
+  rpc GetAccessRules(GetAccessRulesRequest) returns (GetAccessRulesResponse);
+  // audit.read, newest first.
+  rpc ListAudit(ListAuditRequest) returns (ListAuditResponse) {
+    option (google.api.http) = {get: "/v1/access/audit"};
+  }
+}
+
+message Permission {
+  string resource = 1;
+  string action = 2;
+  string description = 3;
+  // "resource.action"
+  string code = 4;
+}
+
+message Role {
+  string name = 1;
+  string title = 2;
+  string description = 3;
+  bool is_system = 4;
+  // Holds every permission.
+  bool wildcard = 5;
+  repeated Permission permissions = 6;
+}
+
+message Policy {
+  string id = 1;
+  string name = 2;
+  string resource = 3;
+  string action = 4;
+  // "allow" or "deny"
+  string effect = 5;
+  int32 priority = 6;
+  bool enabled = 7;
+  // Empty: every user.
+  repeated string roles = 8;
+  // The condition tree as JSON ({"operator","conditions","groups"}), or "".
+  string root_json = 9;
+}
+
+message AuditEvent {
+  string id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  int64 actor_id = 3;
+  string action = 4;
+  string target = 5;
+  bool success = 6;
+  string ip = 7;
+  string user_agent = 8;
+  string metadata_json = 9;
+}
+
+message GetMyAccessRequest {}
+
+message GetMyAccessResponse {
+  repeated Role roles = 1;
+}
+
+message ListRolesRequest {}
+
+message ListRolesResponse {
+  repeated Role roles = 1;
+}
+
+message CreateRoleRequest {
+  // ^[a-z0-9_-]{2,64}$
+  string name = 1;
+  string title = 2;
+  string description = 3;
+  bool wildcard = 4;
+}
+
+message CreateRoleResponse {
+  Role role = 1;
+}
+
+message DeleteRoleRequest {
+  string name = 1;
+}
+
+message DeleteRoleResponse {}
+
+message GrantPermissionRequest {
+  string role = 1;
+  string code = 2;
+}
+
+message GrantPermissionResponse {}
+
+message RevokePermissionRequest {
+  string role = 1;
+  string code = 2;
+}
+
+message RevokePermissionResponse {}
+
+message ListPermissionsRequest {}
+
+message ListPermissionsResponse {
+  repeated Permission permissions = 1;
+}
+
+message ListPoliciesRequest {
+  string role = 1;
+}
+
+message ListPoliciesResponse {
+  repeated Policy policies = 1;
+}
+
+message SavePolicyRequest {
+  Policy policy = 1;
+}
+
+message SavePolicyResponse {
+  Policy policy = 1;
+}
+
+message DeletePolicyRequest {
+  string id = 1;
+}
+
+message DeletePolicyResponse {}
+
+message ListUserSessionsRequest {
+  int64 user_id = 1;
+}
+
+message ListUserSessionsResponse {
+  repeated Session sessions = 1;
+}
+
+message RevokeUserSessionsRequest {
+  int64 user_id = 1;
+}
+
+message RevokeUserSessionsResponse {}
+
+message ListAuditRequest {
+  // 0: everyone.
+  int64 actor_id = 1;
+  // 1-500, default 100.
+  int32 limit = 2;
+}
+
+message ListAuditResponse {
+  repeated AuditEvent events = 1;
+}
+
+message GetAccessRulesRequest {}
+
+message GetAccessRulesResponse {
+  repeated Role roles = 1;
+  repeated Policy policies = 2;
+}
